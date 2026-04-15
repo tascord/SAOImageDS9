@@ -10,6 +10,27 @@
       supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
 
+      # Build and development dependencies shared between the package derivation
+      # and the developer shell.
+      buildDeps = pkgs: with pkgs; [
+        autoconf
+        automake
+        perl          # required by OpenSSL's ./config
+        which         # used by unix/configure to locate xml2-config and xslt-config
+        zip
+        tcl           # provides tclsh for build scripts
+        libxml2       # provides xml2-config
+        libxslt       # provides xslt-config
+        zlib
+        xorg.libX11
+        xorg.libXt
+        xorg.libXft
+        xorg.libXext
+        xorg.libSM
+        xorg.libICE
+        xorg.xorgproto
+      ];
+
       ds9Package = pkgs:
         let
           inherit (pkgs) lib stdenv;
@@ -20,27 +41,8 @@
 
           src = ./.;
 
-          nativeBuildInputs = with pkgs; [
-            autoconf
-            automake
-            perl          # required by OpenSSL's ./config
-            which         # used by unix/configure to locate xml2-config and xslt-config
-            zip
-            tcl           # provides tclsh for build scripts
-          ];
-
-          buildInputs = with pkgs; [
-            libxml2       # provides xml2-config
-            libxslt       # provides xslt-config
-            zlib
-            xorg.libX11
-            xorg.libXt
-            xorg.libXft
-            xorg.libXext
-            xorg.libSM
-            xorg.libICE
-            xorg.xorgproto
-          ];
+          nativeBuildInputs = buildDeps pkgs;
+          buildInputs       = buildDeps pkgs;
 
           configurePhase = ''
             runHook preConfigure
@@ -81,25 +83,7 @@
 
       devShell = pkgs:
         pkgs.mkShell {
-          packages = with pkgs; [
-            autoconf
-            automake
-            perl
-            which
-            zip
-            tcl
-            libxml2
-            libxslt
-            zlib
-            xorg.libX11
-            xorg.libXt
-            xorg.libXft
-            xorg.libXext
-            xorg.libSM
-            xorg.libICE
-            xorg.xorgproto
-            pkg-config
-          ];
+          packages = buildDeps pkgs ++ [ pkgs.pkg-config ];
 
           shellHook = ''
             echo "SAOImageDS9 development environment"
@@ -108,7 +92,7 @@
             echo "  ./unix/configure"
             echo "  make"
             echo ""
-            echo "The ds9 binary will be placed in: \$(pwd)/bin/ds9"
+            echo "The ds9 binary will be placed in: $(pwd)/bin/ds9"
           '';
         };
     in
